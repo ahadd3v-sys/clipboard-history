@@ -31,7 +31,7 @@ Download the `.deb` from [Releases](https://github.com/ahadd3v-sys/clipboard-his
 and install it. Double-click it, or:
 
 ```bash
-sudo apt install ./clipboard-history_1.1.0_all.deb
+sudo apt install ./clipboard-history_1.1.1_all.deb
 ```
 
 `apt` pulls in the dependencies for you. The daemon autostarts for every user

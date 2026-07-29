@@ -336,10 +336,12 @@ class PopupWindow(Gtk.Window):
             status = seat.grab(
                 gdk_window,
                 Gdk.SeatCapabilities.KEYBOARD | Gdk.SeatCapabilities.POINTER,
-                # owner_events=False: route every grabbed event to this window
-                # regardless of what the WM thinks is focused. With True,
-                # Escape could be delivered elsewhere.
-                False,
+                # owner_events=True is required, not optional: with False every
+                # grabbed event is delivered to this toplevel instead of being
+                # routed onward, so the buttons and rows inside never see a
+                # click. Keyboard still reaches us because focus is taken above
+                # and the retry below guarantees the grab actually succeeded.
+                True,
                 None, None, None, None,
             )
             if status == Gdk.GrabStatus.SUCCESS:
