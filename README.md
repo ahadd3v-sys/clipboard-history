@@ -9,7 +9,7 @@ pastes it straight into whatever window you were working in.
 
 ## Features
 
-- Global hotkey opens a history popup — navigable by keyboard or mouse
+- Global hotkey opens a history popup — type to search, navigable by keyboard or mouse
 - Pin entries so they stay at the top and never age out
 - Stores copied **images** as well as text, with thumbnails
 - Skips content that password managers mark as a secret
@@ -40,10 +40,13 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>.
 
 | Key | Action |
 | --- | --- |
-| <kbd>↑</kbd> / <kbd>↓</kbd> | Move through history |
+| *(just type)* | Filter history — the search box has focus on open |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Move through the matches |
 | <kbd>Enter</kbd> | Paste the selected entry into the previous window |
-| <kbd>Delete</kbd> | Remove the selected entry |
+| <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Remove the selected entry |
 | <kbd>Esc</kbd> | Dismiss |
+
+Search matches entry text; type `image` to find copied images.
 
 Click the pin to keep an entry permanently, the cross to remove it, or
 **Clear** to wipe everything that is not pinned.
@@ -76,7 +79,6 @@ hotkey as above.
 - **Wayland is not supported.** Global hotkeys, synthetic paste, and reading
   another application's clipboard all require X11 APIs that Wayland
   deliberately does not expose.
-- No search box yet.
 
 ## Clipboard persistence
 

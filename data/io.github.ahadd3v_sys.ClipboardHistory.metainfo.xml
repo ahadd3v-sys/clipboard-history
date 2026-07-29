@@ -21,7 +21,7 @@
     </p>
     <p>Features:</p>
     <ul>
-      <li>Global hotkey opens a history popup, navigable by keyboard or mouse</li>
+      <li>Global hotkey opens a history popup, with type-to-search, navigable by keyboard or mouse</li>
       <li>Pin entries so they are always kept and never age out</li>
       <li>Stores copied images as well as text, with thumbnails</li>
       <li>Automatically skips content marked as a password by password managers</li>

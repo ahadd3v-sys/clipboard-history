@@ -81,6 +81,15 @@ class PopupWindow(Gtk.Window):
         outer.pack_start(header, False, False, 0)
         outer.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
 
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text("Search history…")
+        self.search.set_margin_start(8)
+        self.search.set_margin_end(8)
+        self.search.set_margin_top(8)
+        self.search.set_margin_bottom(4)
+        self.search.connect("search-changed", self._on_search_changed)
+        outer.pack_start(self.search, False, False, 0)
+
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_max_content_height(WINDOW_MAX_HEIGHT)
@@ -91,7 +100,36 @@ class PopupWindow(Gtk.Window):
         self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.listbox.set_activate_on_single_click(True)
         self.listbox.connect("row-activated", self._on_row_activated)
+        self.listbox.set_filter_func(self._filter_row)
         scroller.add(self.listbox)
+
+    # ---------- search ----------
+
+    def _query(self):
+        return self.search.get_text().strip().lower()
+
+    def _filter_row(self, row):
+        if not getattr(row, "search_text", None):
+            return True  # the "nothing here yet" placeholder
+        query = self._query()
+        return not query or query in row.search_text
+
+    def _on_search_changed(self, _entry):
+        self.listbox.invalidate_filter()
+        self._select_first_row()
+        # Filtering changes the height, so re-anchor to keep the corner fixed.
+        GLib.idle_add(self._move_near_panel)
+
+    def _matching_rows(self):
+        """Rows currently passing the filter.
+
+        GtkListBox hides filtered-out rows rather than removing them, so
+        re-running the predicate is more reliable than inspecting visibility.
+        """
+        return [
+            row for row in self.listbox.get_children()
+            if row.get_selectable() and self._filter_row(row)
+        ]
 
     # ---------- list building ----------
 
@@ -129,6 +167,8 @@ class PopupWindow(Gtk.Window):
     def _build_row(self, item_id, kind, text, image_path, pinned):
         row = Gtk.ListBoxRow()
         row.item_id = item_id
+        # Images have no text to match on, so let them answer to "image".
+        row.search_text = (text or "image").lower()
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         box.set_border_width(6)
         row.add(box)
@@ -224,7 +264,9 @@ class PopupWindow(Gtk.Window):
         ):
             self.hide_popup()
             return True
-        if event.keyval == Gdk.KEY_Delete:
+        # Ctrl+Delete, not plain Delete: the search entry has focus, where
+        # Delete has to keep its normal text-editing meaning.
+        if event.keyval == Gdk.KEY_Delete and event.state & Gdk.ModifierType.CONTROL_MASK:
             row = self.listbox.get_selected_row()
             item_id = getattr(row, "item_id", None) if row else None
             if item_id is not None:
@@ -232,7 +274,30 @@ class PopupWindow(Gtk.Window):
                 self.refresh()
                 self._select_first_row()
             return True
+
+        # Drive the list from the search entry, launcher-style.
+        if event.keyval in (Gdk.KEY_Up, Gdk.KEY_Down):
+            self._move_selection(1 if event.keyval == Gdk.KEY_Down else -1)
+            return True
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            row = self.listbox.get_selected_row()
+            item_id = getattr(row, "item_id", None) if row else None
+            if item_id is not None:
+                self.select_item(item_id)
+            return True
         return False
+
+    def _move_selection(self, delta):
+        rows = self._matching_rows()
+        if not rows:
+            return
+        current = self.listbox.get_selected_row()
+        index = rows.index(current) + delta if current in rows else 0
+        index = max(0, min(index, len(rows) - 1))
+        self.listbox.select_row(rows[index])
+        rows[index].grab_focus()
+        # Keep typing going into the search box after an arrow key.
+        self.search.grab_focus_without_selecting()
 
     def _on_button_press(self, widget, event):
         # With a seat grab we also receive clicks outside the window; treat
@@ -252,11 +317,9 @@ class PopupWindow(Gtk.Window):
     # ---------- show / hide ----------
 
     def _select_first_row(self):
-        for row in self.listbox.get_children():
-            if row.get_selectable():
-                self.listbox.select_row(row)
-                row.grab_focus()
-                break
+        rows = self._matching_rows()
+        if rows:
+            self.listbox.select_row(rows[0])
 
     # A freshly shown window is not grabbable immediately: the X server can
     # still report NOT_VIEWABLE after GTK thinks the window is mapped, so poll
@@ -323,6 +386,7 @@ class PopupWindow(Gtk.Window):
 
     def show_popup(self):
         self._return_window_id = paste.get_active_window()
+        self.search.set_text("")   # always open on a clean, unfiltered list
         self.refresh()
         self.set_position(Gtk.WindowPosition.NONE)
         self._move_near_panel()
@@ -331,6 +395,7 @@ class PopupWindow(Gtk.Window):
         GLib.idle_add(self._move_near_panel)
         self.present_with_time(Gdk.CURRENT_TIME)
         self._select_first_row()
+        self.search.grab_focus()   # type to filter straight away
         # The window is not viewable the instant show_all() returns, and a
         # grab on an unmapped window fails with NOT_VIEWABLE -- which left the
         # popup with no grab and no focus, so Escape went nowhere.
