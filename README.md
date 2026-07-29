@@ -25,14 +25,29 @@ pastes it straight into whatever window you were working in.
 
 ## Install
 
+### Debian / Ubuntu / Linux Mint (recommended)
+
+Download the `.deb` from [Releases](https://github.com/ahadd3v-sys/clipboard-history/releases)
+and install it — double-click it, or:
+
+```bash
+sudo apt install ./clipboard-history_1.0.0_all.deb
+```
+
+`apt` pulls in the dependencies for you. The daemon is enabled for every user,
+so **log out and back in** to start it (or run
+`systemctl --user start clipboard-manager.service` right away).
+
+### From source
+
 ```bash
 git clone https://github.com/ahadd3v-sys/clipboard-history.git
 cd clipboard-history
 ./install.sh
 ```
 
-The installer pulls in the two system packages, installs a systemd user
-service, and starts the daemon so it runs on every login.
+Installs a systemd user service and starts the daemon so it runs on every
+login. To build a `.deb` yourself: `./packaging/build-deb.sh`.
 
 ## Usage
 
@@ -54,25 +69,33 @@ Click the pin to keep an entry permanently, the cross to remove it, or
 ### Changing the hotkey
 
 ```bash
-mkdir -p ~/.config/clipboard-manager
-echo '<Ctrl><Alt>c' > ~/.config/clipboard-manager/hotkey
-systemctl --user restart clipboard-manager.service
+clipboard-history --hotkey '<Ctrl><Alt>c'   # set it (restarts the daemon)
+clipboard-history --hotkey                  # show the current one
 ```
 
-The daemon logs which accelerator it grabbed:
+Accelerators use GTK syntax: `<Ctrl>`, `<Alt>`, `<Shift>`, `<Super>`. The
+daemon logs which one it actually grabbed:
 
 ```bash
 systemctl --user status clipboard-manager.service
 ```
 
+Unlike Windows, the hotkey is configurable on purpose — Windows can reserve
+<kbd>Win</kbd>+<kbd>V</kbd> because it owns the whole OS, whereas on Linux any
+given combination may already be taken by your desktop environment.
+
 ### Why not Super+V, like Windows?
 
-On Cinnamon the menu holds a raw X11 grab on the bare `Super_L` key. That grab
-swallows the `Super` keypress, so **no** `Super`+*key* combination is ever
-delivered to another application — the grab still reports success, it just
-never fires. `Ctrl`+`Alt`+`V` is the default for that reason. If you would
-rather have `Super`+`V`, rebind the menu to another key first, then set the
-hotkey as above.
+On Cinnamon, `Super` is claimed by the desktop itself: the menu applet binds
+it as an overlay key (`Super_L::Super_R` by default on Mint), and Muffin
+intercepts it above the level a normal X11 client can reach. The result is that
+**no** `Super`+*key* combination reaches another application. Worse, the grab
+still *reports success* — it simply never fires — so this cannot be detected
+automatically and fallen back from.
+
+`Ctrl`+`Alt`+`V` is the default for that reason. It is worth knowing that
+Muffin's own `Super`+*key* shortcuts (`Super`+`D`, tiling, and so on) keep
+working; it is only third-party applications that are shut out.
 
 ## Limitations
 
@@ -108,6 +131,7 @@ downgrade every paste to plain text or PNG.
 | `popup.py` | The GTK popup window |
 | `hotkey.py` | Global hotkey grab, owned by this process rather than the desktop environment |
 | `paste.py` | Re-focuses the previous window and sends <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| `cli.py` | Argument parsing for the `clipboard-history` command |
 
 History lives in `~/.local/share/clipboard-manager/`.
 
