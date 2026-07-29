@@ -99,6 +99,43 @@ working; it is only third-party applications that are shut out.
   another application's clipboard all require X11 APIs that Wayland
   deliberately does not expose.
 
+## Privacy
+
+Everything stays on your machine. Nothing is sent anywhere, and there is no
+telemetry or update check. If you grep the source and find `socket`, that is a
+Unix domain socket used to tell the running daemon to open the popup; it is
+local inter-process communication and cannot leave the machine.
+
+Be aware of what a clipboard manager is, though: it records what you copy, and
+**history is stored unencrypted**. It lives in a plain SQLite database at
+`~/.local/share/clipboard-manager/history.db`, with copied images as PNG files
+alongside it. Both are readable by your user account, so anything with your
+user's permissions can read your clipboard history. This is how clipboard
+managers generally work, but it is worth knowing before you run one.
+
+What is done to limit the damage:
+
+- Content that a password manager marks as a secret is never recorded.
+  KeePassXC, Bitwarden and others tag such copies with the
+  `x-kde-passwordManagerHint` type, and those are skipped.
+- History is capped at 200 unpinned entries, so old material ages out instead
+  of accumulating forever.
+- Pinned entries are exempt from that cap, so do not pin a secret.
+
+To clear it, use **Clear** in the popup, which removes everything that is not
+pinned. Deleting a single entry with <kbd>Ctrl</kbd>+<kbd>Delete</kbd> or the
+cross icon removes it from the database immediately, and deletes the PNG too if
+it was an image.
+
+To destroy the lot, pinned entries included:
+
+```bash
+rm -rf ~/.local/share/clipboard-manager
+```
+
+If you copy secrets that your password manager does not tag, assume they land
+in the history and clear it afterwards.
+
 ## Clipboard persistence
 
 X11 clipboards are owner-based: the application that copied serves the data on
