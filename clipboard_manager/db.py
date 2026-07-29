@@ -4,12 +4,13 @@ import os
 import sqlite3
 import time
 
+from . import config
+
 DATA_DIR = os.path.expanduser("~/.local/share/clipboard-manager")
 IMAGES_DIR = os.path.join(DATA_DIR, "images")
 DB_PATH = os.path.join(DATA_DIR, "history.db")
 
-MAX_UNPINNED_ITEMS = 200
-MAX_TEXT_PREVIEW = 300
+MAX_TEXT_PREVIEW = 300   # display truncation only; storage keeps the full text
 
 
 def ensure_dirs():
@@ -36,8 +37,33 @@ def connect():
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_content_hash ON items(content_hash)"
     )
+    _migrate(conn)
     conn.commit()
     return conn
+
+
+def _migrate(conn):
+    """Add size_bytes to databases created before the storage caps existed."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(items)")}
+    if "size_bytes" in columns:
+        return
+    conn.execute("ALTER TABLE items ADD COLUMN size_bytes INTEGER NOT NULL DEFAULT 0")
+    for item_id, kind, text, image_path in conn.execute(
+        "SELECT id, kind, text, image_path FROM items"
+    ).fetchall():
+        conn.execute(
+            "UPDATE items SET size_bytes = ? WHERE id = ?",
+            (_measure(kind, text, image_path), item_id),
+        )
+
+
+def _measure(kind, text, image_path):
+    if kind == "image":
+        try:
+            return os.path.getsize(image_path) if image_path else 0
+        except OSError:
+            return 0
+    return len((text or "").encode("utf-8"))
 
 
 def hash_text(text):
@@ -51,6 +77,10 @@ def hash_bytes(data):
 class HistoryStore:
     def __init__(self):
         self.conn = connect()
+        settings = config.load()
+        self.max_entries = settings["max_entries"]
+        self.max_item_bytes = settings["max_item_bytes"]
+        self.max_total_bytes = settings["max_total_bytes"]
 
     def close(self):
         self.conn.close()
@@ -59,19 +89,27 @@ class HistoryStore:
         text = text.strip("\n")
         if not text.strip():
             return None
+        size = len(text.encode("utf-8"))
+        if size > self.max_item_bytes:
+            return None
         content_hash = hash_text(text)
-        return self._upsert(kind="text", text=text, image_path=None, content_hash=content_hash)
+        return self._upsert(kind="text", text=text, image_path=None,
+                            content_hash=content_hash, size=size)
 
     def add_image(self, png_bytes):
+        # Checked before writing, so an oversized image never touches the disk.
+        if len(png_bytes) > self.max_item_bytes:
+            return None
         content_hash = hash_bytes(png_bytes)
         filename = content_hash.split(":", 1)[1] + ".png"
         path = os.path.join(IMAGES_DIR, filename)
         if not os.path.exists(path):
             with open(path, "wb") as f:
                 f.write(png_bytes)
-        return self._upsert(kind="image", text=None, image_path=path, content_hash=content_hash)
+        return self._upsert(kind="image", text=None, image_path=path,
+                            content_hash=content_hash, size=len(png_bytes))
 
-    def _upsert(self, kind, text, image_path, content_hash):
+    def _upsert(self, kind, text, image_path, content_hash, size):
         now = time.time()
         cur = self.conn.cursor()
         cur.execute("SELECT id FROM items WHERE content_hash = ?", (content_hash,))
@@ -81,9 +119,10 @@ class HistoryStore:
             cur.execute("UPDATE items SET updated_at = ? WHERE id = ?", (now, item_id))
         else:
             cur.execute(
-                """INSERT INTO items (kind, text, image_path, content_hash, pinned, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, 0, ?, ?)""",
-                (kind, text, image_path, content_hash, now, now),
+                """INSERT INTO items (kind, text, image_path, content_hash, pinned,
+                                     created_at, updated_at, size_bytes)
+                   VALUES (?, ?, ?, ?, 0, ?, ?, ?)""",
+                (kind, text, image_path, content_hash, now, now, size),
             )
             item_id = cur.lastrowid
         self.conn.commit()
@@ -129,11 +168,35 @@ class HistoryStore:
             self.delete_item(item_id)
 
     def _prune(self):
+        self._prune_by_count()
+        self._prune_by_size()
+
+    def _prune_by_count(self):
         cur = self.conn.cursor()
         cur.execute(
             "SELECT id FROM items WHERE pinned = 0 ORDER BY updated_at DESC LIMIT -1 OFFSET ?",
-            (MAX_UNPINNED_ITEMS,),
+            (self.max_entries,),
         )
-        old_ids = [r[0] for r in cur.fetchall()]
-        for item_id in old_ids:
+        for (item_id,) in cur.fetchall():
             self.delete_item(item_id)
+
+    def _prune_by_size(self):
+        """Drop oldest unpinned entries until the store fits the byte budget.
+
+        The count cap alone does not bound disk use: 200 screenshots that each
+        pass max_item_bytes can still add up to hundreds of megabytes.
+        """
+        cur = self.conn.cursor()
+        total = cur.execute("SELECT COALESCE(SUM(size_bytes), 0) FROM items").fetchone()[0]
+        if total <= self.max_total_bytes:
+            return
+        cur.execute(
+            "SELECT id, size_bytes FROM items WHERE pinned = 0 ORDER BY updated_at ASC"
+        )
+        # Pinned entries are never deleted, so this can finish still over
+        # budget. That is deliberate: pinning is an explicit keep-forever.
+        for item_id, size in cur.fetchall():
+            if total <= self.max_total_bytes:
+                return
+            self.delete_item(item_id)
+            total -= size

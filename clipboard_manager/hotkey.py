@@ -6,7 +6,6 @@ separate daemon that only reloads at its own discretion, and on some
 Cinnamon setups custom shortcuts silently never fire. Keybinder takes an
 X11 passive grab directly, so the hotkey works as long as the daemon runs.
 """
-import os
 import sys
 
 import gi
@@ -14,22 +13,18 @@ import gi
 gi.require_version("Keybinder", "3.0")
 from gi.repository import Keybinder
 
-# Put a single accelerator in this file to override the default, e.g. "<Super>v".
-CONFIG_PATH = os.path.expanduser("~/.config/clipboard-manager/hotkey")
+from . import config
 
-# Ctrl+Alt+V rather than the Windows-style Super+V on purpose: Cinnamon's menu
-# holds a raw X grab on the bare Super_L key, which swallows the Super press,
-# so no Super+<key> combo is ever delivered to another client's grab. The grab
-# still *succeeds* -- it just never fires -- so this cannot be auto-detected.
+# Ctrl+Alt+V rather than the Windows-style Super+V on purpose: on Cinnamon the
+# desktop claims Super above the level a normal X11 client can reach, so no
+# Super+<key> combo is ever delivered to another application. The grab still
+# *succeeds* -- it simply never fires -- so this cannot be auto-detected and
+# fallen back from.
 DEFAULT_CANDIDATES = ["<Ctrl><Alt>v", "<Ctrl><Alt><Shift>v", "<Super>v"]
 
 
 def configured_candidates():
-    try:
-        with open(CONFIG_PATH) as f:
-            accel = f.read().strip()
-    except OSError:
-        return None
+    accel = config.hotkey_accel()
     return [accel] if accel else None
 
 

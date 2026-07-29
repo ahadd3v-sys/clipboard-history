@@ -3,7 +3,7 @@
 # package can be produced without build-essential/debhelper or root.
 set -euo pipefail
 
-VERSION="${VERSION:-1.0.1}"
+VERSION="${VERSION:-1.1.0}"
 ARCH="all"
 PKG="clipboard-history"
 APP_ID="io.github.ahadd3v_sys.ClipboardHistory"

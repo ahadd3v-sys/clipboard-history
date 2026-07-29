@@ -31,7 +31,7 @@ Download the `.deb` from [Releases](https://github.com/ahadd3v-sys/clipboard-his
 and install it. Double-click it, or:
 
 ```bash
-sudo apt install ./clipboard-history_1.0.1_all.deb
+sudo apt install ./clipboard-history_1.1.0_all.deb
 ```
 
 `apt` pulls in the dependencies for you. The daemon autostarts for every user
@@ -80,6 +80,34 @@ Unlike Windows, the hotkey is configurable on purpose. Windows can reserve
 <kbd>Win</kbd>+<kbd>V</kbd> because it owns the whole OS, whereas on Linux any
 given combination may already be taken by your desktop environment.
 
+### Settings
+
+```bash
+clipboard-history --config      # show current settings and where they live
+```
+
+Settings live in `~/.config/clipboard-manager/config.ini`, which is created on
+demand. Anything you leave out keeps its default:
+
+```ini
+[history]
+max_entries     = 200        ; unpinned entries kept (Windows keeps 25)
+max_item_bytes  = 10485760   ; 10 MB; larger copies are not recorded
+max_total_bytes = 524288000  ; 500 MB; oldest unpinned dropped above this
+
+[hotkey]
+accel = <Ctrl><Alt>v
+```
+
+Pinned entries are exempt from both history limits. A malformed value falls
+back to its default rather than stopping the daemon.
+
+Restart the daemon to pick up changes made by editing the file directly:
+
+```bash
+clipboard-history --restart
+```
+
 ### Why not Super+V, like Windows?
 
 On Cinnamon, `Super` is claimed by the desktop itself: the menu applet binds
@@ -118,9 +146,12 @@ What is done to limit the damage:
 - Content that a password manager marks as a secret is never recorded.
   KeePassXC, Bitwarden and others tag such copies with the
   `x-kde-passwordManagerHint` type, and those are skipped.
-- History is capped at 200 unpinned entries, so old material ages out instead
-  of accumulating forever.
-- Pinned entries are exempt from that cap, so do not pin a secret.
+- History is capped at 200 unpinned entries by default, so old material ages
+  out instead of accumulating forever.
+- Anything larger than 10 MB is not recorded at all, and the store is held
+  under 500 MB in total by dropping the oldest unpinned entries.
+- Pinned entries are exempt from both caps, so do not pin a secret, and do not
+  pin anything enormous.
 
 To clear it, use **Clear** in the popup, which removes everything that is not
 pinned. Deleting a single entry with <kbd>Ctrl</kbd>+<kbd>Delete</kbd> or the
@@ -165,6 +196,7 @@ downgrade every paste to plain text or PNG.
 | `hotkey.py` | Global hotkey grab, owned by this process rather than the desktop environment |
 | `paste.py` | Re-focuses the previous window and sends <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | `cli.py` | Argument parsing for the `clipboard-history` command |
+| `config.py` | Reads `config.ini`, with defaults for anything missing or malformed |
 
 History lives in `~/.local/share/clipboard-manager/`.
 
