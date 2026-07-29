@@ -76,12 +76,25 @@ hotkey as above.
 - **Wayland is not supported.** Global hotkeys, synthetic paste, and reading
   another application's clipboard all require X11 APIs that Wayland
   deliberately does not expose.
-- **Content can vanish when its source app closes.** X11 clipboards are
-  owner-based: the copying application serves the data on request, so when it
-  exits the live clipboard empties. The entry stays in your history, so you can
-  re-paste it from the popup, but this tool does not currently take clipboard
-  ownership the way a full `CLIPBOARD_MANAGER` implementation would.
 - No search box yet.
+
+## Clipboard persistence
+
+X11 clipboards are owner-based: the application that copied serves the data on
+request, so when it exits the clipboard would normally empty.
+
+Full desktop environments already handle this — Muffin (Cinnamon), Mutter
+(GNOME) and KWin (KDE) each ship a clipboard manager that takes ownership when
+an owner exits, so on those desktops copied content already survives.
+
+On a bare window manager (i3, Openbox, awesome, dwm) there is nothing doing
+that, and this is where the daemon steps in: when it sees the clipboard go
+ownerless, it takes ownership and serves the newest history entry itself.
+
+It deliberately does **not** claim ownership on every copy. The originating
+application usually offers richer targets than we can reproduce — `text/html`,
+RTF, several image encodings — and grabbing ownership eagerly would silently
+downgrade every paste to plain text or PNG.
 
 ## How it works
 

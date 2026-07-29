@@ -10,7 +10,8 @@ badly behaved the other side is.
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GLib, Gtk
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 # Password managers (KeePassXC, Bitwarden, etc.) tag copied secrets with this
 # mime type so well-behaved clipboard tools skip storing them.
@@ -21,6 +22,9 @@ IMAGE_TARGETS = {"image/png", "image/bmp", "image/jpeg", "image/tiff"}
 # Apps often churn the selection several times while a copy settles; coalesce.
 COALESCE_MS = 60
 
+# Floor between ownership takeovers, so a failed restore cannot spin.
+RESTORE_THROTTLE_US = 500_000
+
 
 class ClipboardWatcher:
     def __init__(self, store, on_change=None):
@@ -29,6 +33,11 @@ class ClipboardWatcher:
         self.clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         self._handler_id = self.clipboard.connect("owner-change", self._on_owner_change)
         self._pending_source = None
+        self._last_restore_us = 0
+        # An empty clipboard at startup means the previous owner died while we
+        # were not running (a logout, or the daemon being restarted), so the
+        # same takeover applies.
+        GLib.idle_add(self._request_targets)
 
     def _on_owner_change(self, clipboard, event):
         if self._pending_source is not None:
@@ -42,6 +51,11 @@ class ClipboardWatcher:
 
     def _on_targets(self, clipboard, atoms, _n_atoms, _data):
         if not atoms:
+            # No targets means the CLIPBOARD selection has no owner: X11
+            # clipboards are served by the copying application, so the content
+            # dies when that application exits. Take ownership ourselves and
+            # serve the entry from history so the copy survives.
+            self._reclaim_ownership()
             return
         names = {a.name() for a in atoms}
         if PASSWORD_HINT_TARGET in names:
@@ -61,6 +75,30 @@ class ClipboardWatcher:
     def _on_text(self, clipboard, text, _data):
         if text:
             self._notify(self.store.add_text(text))
+
+    def _reclaim_ownership(self):
+        """Serve the newest history entry ourselves after its owner exited.
+
+        Deliberately only on an ownerless clipboard, never on every copy: the
+        originating application usually offers richer targets than we can
+        (text/html, RTF, multiple image formats), and taking ownership eagerly
+        would silently downgrade every paste to plain text or PNG.
+        """
+        now = GLib.get_monotonic_time()
+        if now - self._last_restore_us < RESTORE_THROTTLE_US:
+            return
+        row = self.store.latest()
+        if row is None:
+            return
+        self._last_restore_us = now
+        _item_id, kind, text, image_path = row
+        if kind == "image":
+            try:
+                self.clipboard.set_image(GdkPixbuf.Pixbuf.new_from_file(image_path))
+            except GLib.Error:
+                return
+        elif text is not None:
+            self.clipboard.set_text(text, -1)
 
     def _notify(self, item_id):
         if item_id is not None and self.on_change:
