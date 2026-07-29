@@ -9,16 +9,16 @@ pastes it straight into whatever window you were working in.
 
 ## Features
 
-- Global hotkey opens a history popup — type to search, navigable by keyboard or mouse
+- Global hotkey opens a history popup: type to search, navigable by keyboard or mouse
 - Pin entries so they stay at the top and never age out
 - Stores copied **images** as well as text, with thumbnails
 - Skips content that password managers mark as a secret
 - Duplicates are merged; history is capped so it cannot grow forever
-- Everything is stored locally in SQLite — nothing leaves your machine
+- Everything is stored locally in SQLite, so nothing leaves your machine
 
 ## Requirements
 
-- **X11.** See [Limitations](#limitations) — this does not work on Wayland.
+- **X11.** See [Limitations](#limitations); this does not work on Wayland.
 - Python 3, PyGObject/GTK 3
 - `gir1.2-keybinder-3.0` (global hotkey)
 - `xdotool` (auto-paste into the previously focused window)
@@ -28,14 +28,14 @@ pastes it straight into whatever window you were working in.
 ### Debian / Ubuntu / Linux Mint (recommended)
 
 Download the `.deb` from [Releases](https://github.com/ahadd3v-sys/clipboard-history/releases)
-and install it — double-click it, or:
+and install it. Double-click it, or:
 
 ```bash
 sudo apt install ./clipboard-history_1.0.1_all.deb
 ```
 
 `apt` pulls in the dependencies for you. The daemon autostarts for every user
-at login, so **log out and back in** — or start it straight away with
+at login, so **log out and back in**, or start it straight away with
 `clipboard-history --daemon &`.
 
 ### From source
@@ -55,7 +55,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>.
 
 | Key | Action |
 | --- | --- |
-| *(just type)* | Filter history — the search box has focus on open |
+| *(just type)* | Filter history; the search box has focus on open |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move through the matches |
 | <kbd>Enter</kbd> | Paste the selected entry into the previous window |
 | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Remove the selected entry |
@@ -76,7 +76,7 @@ clipboard-history --hotkey                  # show the current one
 Accelerators use GTK syntax: `<Ctrl>`, `<Alt>`, `<Shift>`, `<Super>`.
 `clipboard-history --hotkey` with no value prints the one in effect.
 
-Unlike Windows, the hotkey is configurable on purpose — Windows can reserve
+Unlike Windows, the hotkey is configurable on purpose. Windows can reserve
 <kbd>Win</kbd>+<kbd>V</kbd> because it owns the whole OS, whereas on Linux any
 given combination may already be taken by your desktop environment.
 
@@ -86,7 +86,7 @@ On Cinnamon, `Super` is claimed by the desktop itself: the menu applet binds
 it as an overlay key (`Super_L::Super_R` by default on Mint), and Muffin
 intercepts it above the level a normal X11 client can reach. The result is that
 **no** `Super`+*key* combination reaches another application. Worse, the grab
-still *reports success* — it simply never fires — so this cannot be detected
+still *reports success* (it simply never fires), so this cannot be detected
 automatically and fallen back from.
 
 `Ctrl`+`Alt`+`V` is the default for that reason. It is worth knowing that
@@ -104,7 +104,7 @@ working; it is only third-party applications that are shut out.
 X11 clipboards are owner-based: the application that copied serves the data on
 request, so when it exits the clipboard would normally empty.
 
-Full desktop environments already handle this — Cinnamon, GNOME and KDE each
+Full desktop environments already handle this: Cinnamon, GNOME and KDE each
 ship a component that takes ownership when an owner exits, so on those desktops
 copied content already survives.
 
@@ -113,8 +113,8 @@ that, and this is where the daemon steps in: when it sees the clipboard go
 ownerless, it takes ownership and serves the newest history entry itself.
 
 It deliberately does **not** claim ownership on every copy. The originating
-application usually offers richer targets than we can reproduce — `text/html`,
-RTF, several image encodings — and grabbing ownership eagerly would silently
+application usually offers richer targets than we can reproduce (`text/html`,
+RTF, several image encodings), and grabbing ownership eagerly would silently
 downgrade every paste to plain text or PNG.
 
 ## How it works

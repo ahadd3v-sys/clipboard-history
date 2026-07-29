@@ -16,7 +16,7 @@
     <p>
       A clipboard manager that brings the Windows Win+V experience to Linux.
       A small background daemon records everything you copy, and a hotkey opens
-      a popup listing your history — pick an entry and it is pasted straight
+      a popup listing your history; pick an entry and it is pasted straight
       into whatever window you were working in.
     </p>
     <p>Features:</p>
