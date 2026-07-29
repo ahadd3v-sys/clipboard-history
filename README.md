@@ -31,12 +31,12 @@ Download the `.deb` from [Releases](https://github.com/ahadd3v-sys/clipboard-his
 and install it — double-click it, or:
 
 ```bash
-sudo apt install ./clipboard-history_1.0.0_all.deb
+sudo apt install ./clipboard-history_1.0.1_all.deb
 ```
 
-`apt` pulls in the dependencies for you. The daemon is enabled for every user,
-so **log out and back in** to start it (or run
-`systemctl --user start clipboard-manager.service` right away).
+`apt` pulls in the dependencies for you. The daemon autostarts for every user
+at login, so **log out and back in** — or start it straight away with
+`clipboard-history --daemon &`.
 
 ### From source
 
@@ -46,8 +46,8 @@ cd clipboard-history
 ./install.sh
 ```
 
-Installs a systemd user service and starts the daemon so it runs on every
-login. To build a `.deb` yourself: `./packaging/build-deb.sh`.
+Adds an autostart entry and starts the daemon, so it runs on every login.
+To build a `.deb` yourself: `./packaging/build-deb.sh`.
 
 ## Usage
 
@@ -73,12 +73,8 @@ clipboard-history --hotkey '<Ctrl><Alt>c'   # set it (restarts the daemon)
 clipboard-history --hotkey                  # show the current one
 ```
 
-Accelerators use GTK syntax: `<Ctrl>`, `<Alt>`, `<Shift>`, `<Super>`. The
-daemon logs which one it actually grabbed:
-
-```bash
-systemctl --user status clipboard-manager.service
-```
+Accelerators use GTK syntax: `<Ctrl>`, `<Alt>`, `<Shift>`, `<Super>`.
+`clipboard-history --hotkey` with no value prints the one in effect.
 
 Unlike Windows, the hotkey is configurable on purpose — Windows can reserve
 <kbd>Win</kbd>+<kbd>V</kbd> because it owns the whole OS, whereas on Linux any
@@ -108,9 +104,9 @@ working; it is only third-party applications that are shut out.
 X11 clipboards are owner-based: the application that copied serves the data on
 request, so when it exits the clipboard would normally empty.
 
-Full desktop environments already handle this — Muffin (Cinnamon), Mutter
-(GNOME) and KWin (KDE) each ship a clipboard manager that takes ownership when
-an owner exits, so on those desktops copied content already survives.
+Full desktop environments already handle this — Cinnamon, GNOME and KDE each
+ship a component that takes ownership when an owner exits, so on those desktops
+copied content already survives.
 
 On a bare window manager (i3, Openbox, awesome, dwm) there is nothing doing
 that, and this is where the daemon steps in: when it sees the clipboard go
@@ -134,6 +130,10 @@ downgrade every paste to plain text or PNG.
 | `cli.py` | Argument parsing for the `clipboard-history` command |
 
 History lives in `~/.local/share/clipboard-manager/`.
+
+The daemon is started by an XDG autostart entry rather than a systemd user
+unit: `graphical-session.target` is never reached on Cinnamon, so a unit wanted
+by it would silently never start at login.
 
 ## License
 

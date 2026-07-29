@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard History daemon
+Comment=Records clipboard history in the background
+Exec=clipboard-history --daemon
+Icon=io.github.ahadd3v_sys.ClipboardHistory
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

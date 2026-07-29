@@ -2,8 +2,6 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SERVICE_NAME="clipboard-manager.service"
-USER_SYSTEMD_DIR="$HOME/.config/systemd/user"
 
 echo "==> Checking dependencies"
 NEED_APT=()
@@ -50,16 +48,22 @@ install -Dm644 "$PROJECT_ROOT/data/icons/hicolor/scalable/apps/$APP_ID.svg" \
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 
-echo "==> Installing systemd user service"
-mkdir -p "$USER_SYSTEMD_DIR"
-cp "$PROJECT_ROOT/systemd/$SERVICE_NAME" "$USER_SYSTEMD_DIR/$SERVICE_NAME"
-# WorkingDirectory in the unit uses %h (systemd expands to $HOME), so no edit needed here.
+echo "==> Setting up autostart"
+# XDG autostart, not a systemd user unit: graphical-session.target is never
+# reached on Cinnamon, so a unit wanted by it would never start at login.
+install -Dm644 "$PROJECT_ROOT/data/$APP_ID-autostart.desktop" \
+    "$HOME/.config/autostart/$APP_ID-autostart.desktop"
 
-systemctl --user daemon-reload
-systemctl --user enable --now "$SERVICE_NAME"
-
-echo "==> Daemon status"
-systemctl --user status "$SERVICE_NAME" --no-pager || true
+echo "==> Starting the daemon"
+pkill -f "clipboard_manager.(daemon|cli)" 2>/dev/null || true
+sleep 1
+nohup "$HOME/.local/bin/clipboard-history" --daemon >/dev/null 2>&1 &
+sleep 2
+if pgrep -f "clipboard-history --daemon" >/dev/null; then
+    echo "Daemon running."
+else
+    echo "Daemon did not start; run 'clipboard-history --daemon' to see why." >&2
+fi
 
 cat <<EOF
 
@@ -67,19 +71,17 @@ cat <<EOF
 Install complete.
 
 The daemon is running and will auto-start on login. It grabs the
-hotkey itself (no desktop-shortcut configuration needed) -- check
+hotkey itself (no desktop-shortcut configuration needed) -- see
 which one it got with:
 
-    systemctl --user status clipboard-manager.service
+    clipboard-history --hotkey
 
 Default is Ctrl+Alt+V. Windows-style Super+V is deliberately NOT
 the default on Cinnamon: the menu holds a raw X grab on the bare
 Super key, which swallows every Super+<key> combo before it reaches
 any other application. To use a different hotkey:
 
-    mkdir -p ~/.config/clipboard-manager
-    echo '<Ctrl><Alt>c' > ~/.config/clipboard-manager/hotkey
-    systemctl --user restart clipboard-manager.service
+    clipboard-history --hotkey '<Ctrl><Alt>c' 
 
 Press the hotkey to bring up your clipboard history: arrow keys or
 the mouse to choose, Enter/click to paste it into whatever window

@@ -3,7 +3,7 @@
 # package can be produced without build-essential/debhelper or root.
 set -euo pipefail
 
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.0.1}"
 ARCH="all"
 PKG="clipboard-history"
 APP_ID="io.github.ahadd3v_sys.ClipboardHistory"
@@ -35,8 +35,8 @@ install -Dm644 "$ROOT/data/$APP_ID.desktop"      "$STAGE/usr/share/applications/
 install -Dm644 "$ROOT/data/$APP_ID.metainfo.xml" "$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
 install -Dm644 "$ROOT/data/icons/hicolor/scalable/apps/$APP_ID.svg" \
     "$STAGE/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
-install -Dm644 "$HERE/clipboard-history.service" \
-    "$STAGE/usr/lib/systemd/user/clipboard-manager.service"
+install -Dm644 "$ROOT/data/$APP_ID-autostart.desktop" \
+    "$STAGE/etc/xdg/autostart/$APP_ID-autostart.desktop"
 install -Dm644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PKG/copyright"
 
 INSTALLED_KB="$(du -ks "$STAGE" | cut -f1)"
@@ -68,20 +68,10 @@ cat > "$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = "configure" ]; then
-    systemctl --global enable clipboard-manager.service >/dev/null 2>&1 || true
     update-desktop-database -q /usr/share/applications 2>/dev/null || true
     gtk-update-icon-cache -fq /usr/share/icons/hicolor 2>/dev/null || true
-    echo "clipboard-history: log out and back in to start the daemon, or run:"
-    echo "  systemctl --user start clipboard-manager.service"
-fi
-exit 0
-EOF
-
-cat > "$STAGE/DEBIAN/prerm" <<'EOF'
-#!/bin/sh
-set -e
-if [ "$1" = "remove" ]; then
-    systemctl --global disable clipboard-manager.service >/dev/null 2>&1 || true
+    echo "clipboard-history: starts automatically at next login, or start it now with:"
+    echo "  clipboard-history --daemon &"
 fi
 exit 0
 EOF
@@ -96,7 +86,7 @@ fi
 exit 0
 EOF
 
-chmod 755 "$STAGE/DEBIAN/postinst" "$STAGE/DEBIAN/prerm" "$STAGE/DEBIAN/postrm"
+chmod 755 "$STAGE/DEBIAN/postinst" "$STAGE/DEBIAN/postrm"
 
 mkdir -p "$OUT"
 DEB="$OUT/${PKG}_${VERSION}_${ARCH}.deb"
