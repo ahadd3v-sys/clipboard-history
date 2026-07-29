@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ahadd3v_sys.ClipboardHistory</id>
+
+  <name>Clipboard History</name>
+  <summary>Windows-style clipboard history for your desktop</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <developer id="io.github.ahadd3v_sys">
+    <name>ahad</name>
+  </developer>
+
+  <description>
+    <p>
+      A clipboard manager that brings the Windows Win+V experience to Linux.
+      A small background daemon records everything you copy, and a hotkey opens
+      a popup listing your history — pick an entry and it is pasted straight
+      into whatever window you were working in.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Global hotkey opens a history popup, navigable by keyboard or mouse</li>
+      <li>Pin entries so they are always kept and never age out</li>
+      <li>Stores copied images as well as text, with thumbnails</li>
+      <li>Automatically skips content marked as a password by password managers</li>
+      <li>Duplicate entries are merged, and history is capped so it cannot grow forever</li>
+      <li>History is stored locally in SQLite; nothing leaves your machine</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.ahadd3v_sys.ClipboardHistory.desktop</launchable>
+
+  <!-- NOTE: these URLs must resolve before a Flathub submission will pass.
+       Push the repo and commit docs/screenshot-popup.png first. -->
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/ahadd3v-sys/clipboard-history/main/docs/screenshot-popup.png</image>
+      <caption>The history popup, with a pinned entry and a copied image</caption>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://github.com/ahadd3v-sys/clipboard-history</url>
+  <url type="bugtracker">https://github.com/ahadd3v-sys/clipboard-history/issues</url>
+  <url type="vcs-browser">https://github.com/ahadd3v-sys/clipboard-history</url>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+
+  <releases>
+    <release version="1.0.0" date="2026-07-29">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1"/>
+</component>

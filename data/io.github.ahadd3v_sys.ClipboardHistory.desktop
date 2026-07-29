@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard History
+GenericName=Clipboard Manager
+Comment=Windows-style clipboard history with pinning and image support
+Exec=clipboard-history
+Icon=io.github.ahadd3v_sys.ClipboardHistory
+Terminal=false
+Categories=Utility;GTK;
+Keywords=clipboard;history;copy;paste;pin;snippet;
+StartupNotify=false
+X-GNOME-UsesNotifications=false
